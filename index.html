@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>配載作業 · 櫃型與配載圖</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="hero">
+      <p class="brand">貨櫃配載系統</p>
+      <div class="hero-line">
+        <svg class="logo" viewBox="0 0 36 26" aria-hidden="true">
+          <rect x="1.4" y="1.4" width="33.2" height="23.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M13 1.4v23.2M23.2 1.4v23.2" stroke="currentColor" stroke-width="1.7"/>
+        </svg>
+        <h1>配載作業 · 櫃型與配載圖</h1>
+      </div>
+    </div>
+    <nav class="stepper" aria-label="配載步驟">
+      <button type="button" class="step" data-step="1"><span class="num">1</span><span>上傳裝箱單</span></button>
+      <span class="rule" aria-hidden="true"></span>
+      <button type="button" class="step" data-step="2"><span class="num">2</span><span>核對明細</span></button>
+      <span class="rule" aria-hidden="true"></span>
+      <button type="button" class="step" data-step="3"><span class="num">3</span><span>櫃型方案</span></button>
+      <span class="rule" aria-hidden="true"></span>
+      <button type="button" class="step" data-step="4"><span class="num">4</span><span>配載圖</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <div id="warning" class="warning" hidden>超限貨需另洽船公司與拖車。</div>
+
+      <div id="panel-1" class="panel" hidden>
+        <h2>上傳裝箱單</h2>
+        <p class="lead">上傳 CSV，或載入範例貨物。欄位為 name,l,w,h,x,y,z，單位公分。x 沿櫃長、y 沿櫃寬、z 為離地高度。</p>
+        <div id="dropzone" class="drop">
+          <p class="drop-title">將 CSV 拖放到這裡</p>
+          <p class="drop-sub">需含表頭 name,l,w,h,x,y,z</p>
+          <div class="row-actions">
+            <button type="button" id="btn-file" class="btn ghost">選擇 CSV</button>
+            <button type="button" id="btn-sample" class="btn solid">載入範例貨物</button>
+          </div>
+          <input id="file-input" type="file" accept=".csv,text/csv,text/plain" hidden>
+        </div>
+        <p id="upload-status" class="status" role="status"></p>
+        <h3>欄位範例</h3>
+        <pre id="csv-preview" class="preview"></pre>
+      </div>
+
+      <div id="panel-2" class="panel" hidden>
+        <h2>核對明細</h2>
+        <p class="lead">確認每一件的名稱、尺寸與座標。修改後會用在配載圖；長寬高需大於 0。</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>顏色</th>
+                <th>名稱</th>
+                <th>長 l</th>
+                <th>寬 w</th>
+                <th>高 h</th>
+                <th>X</th>
+                <th>Y</th>
+                <th>Z</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="review-body"></tbody>
+          </table>
+        </div>
+        <div class="row-actions">
+          <button type="button" id="btn-add" class="btn ghost">新增一列</button>
+        </div>
+      </div>
+
+      <div id="panel-3" class="panel" hidden>
+        <h2>櫃型方案</h2>
+        <p class="lead">選擇貨櫃內徑（長 × 寬 × 高，公分）。貨物總高超過內高時，配載圖會顯示超限提醒。重心百分比沿內寬計算。</p>
+        <div class="cards">
+          <button type="button" class="ctype" data-ctn="20GP">
+            <span class="ctype-name">20GP</span>
+            <span class="ctype-sub">20 呎一般櫃</span>
+            <span class="ctype-dim">內徑 589 × 235 × 239 cm</span>
+            <span class="ctype-fit"></span>
+          </button>
+          <button type="button" class="ctype" data-ctn="40GP">
+            <span class="ctype-name">40GP</span>
+            <span class="ctype-sub">40 呎一般櫃</span>
+            <span class="ctype-dim">內徑 1203 × 235 × 239 cm</span>
+            <span class="ctype-fit"></span>
+          </button>
+          <button type="button" class="ctype" data-ctn="40HC">
+            <span class="ctype-name">40HC</span>
+            <span class="ctype-sub">40 呎高櫃</span>
+            <span class="ctype-dim">內徑 1203 × 235 × 269 cm</span>
+            <span class="ctype-fit"></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="panel-4" class="panel">
+        <div class="mode-row">
+          <button type="button" id="btn-2d" class="mode-btn" aria-pressed="false">2D 配載圖</button>
+          <button type="button" id="btn-3d" class="mode-btn" aria-pressed="true">3D 立體</button>
+        </div>
+        <div class="tool-row">
+          <div class="cluster">
+            <span class="lbl">視角</span>
+            <button type="button" id="view-front" class="btn ghost">正面</button>
+            <button type="button" id="view-side" class="btn ghost">側面</button>
+            <button type="button" id="view-top" class="btn ghost">俯視</button>
+            <button type="button" id="view-reset" class="btn solid">重設視角</button>
+            <span class="lbl gap">播放</span>
+            <button type="button" id="btn-play" class="btn solid" aria-pressed="false">逐件播放</button>
+            <button type="button" id="speed-1" class="speed is-selected" aria-pressed="true">1×</button>
+            <button type="button" id="speed-5" class="speed" aria-pressed="false">5×</button>
+            <button type="button" id="speed-20" class="speed" aria-pressed="false">20×</button>
+            <button type="button" id="btn-all" class="btn ghost">跳到全部顯示</button>
+            <span id="counter" class="counter">4 / 4</span>
+          </div>
+          <button type="button" id="btn-export" class="btn ghost">匯出 PNG</button>
+        </div>
+        <div class="stage">
+          <canvas id="canvas" aria-label="配載圖"></canvas>
+        </div>
+        <p id="diagram-meta" class="sr-only"></p>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

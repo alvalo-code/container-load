@@ -3,10 +3,10 @@ const FONT = '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
 const PALETTE = ["#1d4e89", "#1f7a45", "#d4652f", "#6b4c9a", "#8a5a2b", "#3d6b8a", "#a33b4a", "#3f6f4a"];
 
 const SAMPLE = [
-  { name: "藍", l: 120, w: 100, h: 250, x: 30, y: 70, z: 0, color: "#1d4e89" },
-  { name: "綠", l: 140, w: 110, h: 250, x: 160, y: 70, z: 0, color: "#1f7a45" },
-  { name: "橘", l: 130, w: 100, h: 240, x: 310, y: 70, z: 0, color: "#d4652f" },
-  { name: "上疊板", l: 260, w: 42, h: 32.5, x: 40, y: 70, z: 250, color: "#6b4c9a" }
+  { name: "藍", qty: 1, l: 120, w: 100, h: 250, weight: 1800, cbm: 3, x: 30, y: 70, z: 0, special: false, color: "#1d4e89" },
+  { name: "綠", qty: 1, l: 140, w: 110, h: 250, weight: 2100, cbm: 3.85, x: 160, y: 70, z: 0, special: false, color: "#1f7a45" },
+  { name: "橘", qty: 1, l: 130, w: 100, h: 240, weight: 1600, cbm: 3.12, x: 310, y: 70, z: 0, special: false, color: "#d4652f" },
+  { name: "上疊板", qty: 1, l: 260, w: 42, h: 32.5, weight: 220, cbm: 0.355, x: 40, y: 70, z: 250, special: false, color: "#6b4c9a" }
 ];
 
 const CONTAINERS = [
@@ -19,9 +19,9 @@ const SPEED_MS = { 1: 900, 5: 180, 20: 45 };
 
 const CAM = { x: 0.48, y: -1, z: 0.86 };
 
-let pieces = SAMPLE.map((p) => ({ ...p }));
+let pieces = [];
 let containerId = "40HC";
-let step = 4;
+let step = 1;
 let mode = "3d";
 let view = "iso";
 let speed = 1;
@@ -65,6 +65,18 @@ function shownPieces() {
   return pieces.slice(0, n);
 }
 
+function finiteBox(p) {
+  const l = Number(p.l);
+  const w = Number(p.w);
+  const h = Number(p.h);
+  const x = Number(p.x);
+  const y = Number(p.y);
+  const z = Number(p.z);
+  if (![l, w, h, x, y, z].every((n) => Number.isFinite(n))) return null;
+  if (l <= 0 || w <= 0 || h <= 0) return null;
+  return { l, w, h, x, y, z };
+}
+
 function statsOf(list, innerW) {
   let vol = 0;
   let mx = 0;
@@ -72,12 +84,14 @@ function statsOf(list, innerW) {
   let mz = 0;
   let maxH = 0;
   for (const p of list) {
-    const v = Math.abs(p.l * p.w * p.h);
+    const box = finiteBox(p);
+    if (!box) continue;
+    const v = Math.abs(box.l * box.w * box.h);
     vol += v;
-    mx += v * (p.x + p.l / 2);
-    my += v * (p.y + p.w / 2);
-    mz += v * (p.z + p.h / 2);
-    maxH = Math.max(maxH, p.z + p.h);
+    mx += v * (box.x + box.l / 2);
+    my += v * (box.y + box.w / 2);
+    mz += v * (box.z + box.h / 2);
+    maxH = Math.max(maxH, box.z + box.h);
   }
   if (vol <= 0) return { vol: 0, cx: 0, cy: 0, cz: 0, maxH: 0, pct: 0 };
   const cy = my / vol;
@@ -159,6 +173,58 @@ function replacePieces(list) {
   render();
 }
 
+const FIELDS = {
+  name: ["name", "名稱", "品名"],
+  qty: ["qty", "件數", "quantity"],
+  l: ["l", "長", "length"],
+  w: ["w", "寬", "width"],
+  h: ["h", "高", "height"],
+  weight: ["weight", "重量", "kg"],
+  cbm: ["cbm", "材積", "m3"],
+  x: ["x"],
+  y: ["y"],
+  z: ["z"],
+  special: ["special", "特殊", "特殊貨物"]
+};
+
+function headerIndex(header, names) {
+  const lower = header.map((s) => s.toLowerCase());
+  for (const name of names) {
+    const at = lower.indexOf(name.toLowerCase());
+    if (at >= 0) return at;
+  }
+  return -1;
+}
+
+function numOrBlank(value) {
+  if (value === undefined || String(value).trim() === "") return "";
+  const n = Number(String(value).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : "";
+}
+
+function truthyFlag(value) {
+  const s = String(value || "").trim().toLowerCase();
+  return s === "1" || s === "y" || s === "yes" || s === "true" || s === "是" || s === "特殊";
+}
+
+function blankPiece(partial = {}) {
+  return {
+    name: "",
+    qty: "",
+    l: "",
+    w: "",
+    h: "",
+    weight: "",
+    cbm: "",
+    x: 0,
+    y: 0,
+    z: 0,
+    special: false,
+    color: PALETTE[0],
+    ...partial
+  };
+}
+
 function parseCsv(text) {
   const lines = String(text)
     .replace(/^\uFEFF/, "")
@@ -166,38 +232,39 @@ function parseCsv(text) {
     .map((line) => line.trim())
     .filter(Boolean);
   if (!lines.length) return [];
-  const header = splitCsvLine(lines[0]).map((s) => s.toLowerCase());
-  const keys = ["name", "l", "w", "h", "x", "y", "z"];
+  const header = splitCsvLine(lines[0]);
   const map = {};
   let start = 0;
-  if (keys.every((k) => header.includes(k))) {
-    keys.forEach((k) => {
-      map[k] = header.indexOf(k);
+  const named = Object.entries(FIELDS).some(([, names]) => headerIndex(header, names) >= 0);
+  if (named) {
+    Object.entries(FIELDS).forEach(([key, names]) => {
+      map[key] = headerIndex(header, names);
     });
     start = 1;
   } else {
-    keys.forEach((k, i) => {
-      map[k] = i;
+    ["name", "qty", "l", "w", "h", "weight", "cbm", "x", "y", "z"].forEach((key, i) => {
+      map[key] = i;
     });
+    map.special = -1;
   }
   const out = [];
   for (let i = start; i < lines.length; i += 1) {
     const cols = splitCsvLine(lines[i]);
-    const name = cols[map.name] || "";
-    const nums = ["l", "w", "h", "x", "y", "z"].map((k) => Number(cols[map[k]]));
-    if (!name || nums.some((n) => !Number.isFinite(n))) continue;
-    const [l, w, h, x, y, z] = nums;
-    if (l <= 0 || w <= 0 || h <= 0) continue;
-    out.push({
-      name,
-      l,
-      w,
-      h,
-      x,
-      y,
-      z,
+    const cell = (key) => (map[key] >= 0 ? cols[map[key]] : "");
+    out.push(blankPiece({
+      name: String(cell("name") || "").trim(),
+      qty: numOrBlank(cell("qty")),
+      l: numOrBlank(cell("l")),
+      w: numOrBlank(cell("w")),
+      h: numOrBlank(cell("h")),
+      weight: numOrBlank(cell("weight")),
+      cbm: numOrBlank(cell("cbm")),
+      x: numOrBlank(cell("x")) === "" ? 0 : numOrBlank(cell("x")),
+      y: numOrBlank(cell("y")) === "" ? 0 : numOrBlank(cell("y")),
+      z: numOrBlank(cell("z")) === "" ? 0 : numOrBlank(cell("z")),
+      special: truthyFlag(cell("special")),
       color: PALETTE[out.length % PALETTE.length]
-    });
+    }));
   }
   return out;
 }
@@ -230,40 +297,123 @@ function readFile(file) {
   reader.onload = () => {
     const parsed = parseCsv(String(reader.result || ""));
     if (!parsed.length) {
-      statusEl.textContent = "無法讀取。請使用欄位 name,l,w,h,x,y,z。";
+      statusEl.textContent = "這份檔案沒有資料列。";
       return;
     }
     replacePieces(parsed);
-    statusEl.textContent = `已讀取 ${file.name}，共 ${parsed.length} 件。`;
+    statusEl.textContent = `已讀取 ${file.name}，共 ${parsed.length} 筆。有問題的欄位會標在除錯。`;
   };
   reader.readAsText(file, "UTF-8");
 }
 
 function renderSamplePreview() {
-  const lines = ["name,l,w,h,x,y,z"];
-  for (const p of SAMPLE) lines.push([p.name, p.l, p.w, p.h, p.x, p.y, p.z].join(","));
+  const lines = ["名稱,件數,長,寬,高,重量,材積,x,y,z,特殊"];
+  for (const p of SAMPLE) {
+    lines.push([p.name, p.qty, p.l, p.w, p.h, p.weight, p.cbm, p.x, p.y, p.z, p.special ? "是" : ""].join(","));
+  }
   document.getElementById("csv-preview").textContent = lines.join("\n");
+}
+
+function missingNumber(value) {
+  const n = Number(value);
+  return !Number.isFinite(n) || n <= 0;
+}
+
+function collectIssues() {
+  const found = [];
+  const box = container();
+  if (!pieces.length) {
+    found.push({ i: -1, field: "", text: "尚未上傳裝箱單。" });
+    return found;
+  }
+  pieces.forEach((p, i) => {
+    const row = i + 1;
+    if (!String(p.name || "").trim()) found.push({ i, field: "name", text: `第 ${row} 筆沒有名稱。` });
+    if (missingNumber(p.qty) || Math.round(Number(p.qty)) !== Number(p.qty)) {
+      found.push({ i, field: "qty", text: `第 ${row} 筆件數需為大於 0 的整數。` });
+    } else if (Number(p.qty) > 1) {
+      found.push({ i, field: "qty", text: `第 ${row} 筆件數是 ${p.qty}，這一列只畫一個位置，請確認要不要拆開。` });
+    }
+    [["l", "長"], ["w", "寬"], ["h", "高"], ["weight", "重量"], ["cbm", "材積"]].forEach(([key, label]) => {
+      if (missingNumber(p[key])) found.push({ i, field: key, text: `第 ${row} 筆缺${label}。` });
+    });
+    const body = finiteBox(p);
+    if (body) {
+      if (body.x + body.l > box.L + 1e-6) found.push({ i, field: "l", text: `第 ${row} 筆沿櫃長超出 ${box.name}。` });
+      if (body.y + body.w > box.W + 1e-6) found.push({ i, field: "w", text: `第 ${row} 筆沿櫃寬超出 ${box.name}。` });
+      if (body.z + body.h > box.H + 1e-6) {
+        found.push({ i, field: "h", text: `第 ${row} 筆含上疊高 ${formatCm(body.z + body.h)} cm，超過 ${box.name} 內高 ${box.H} cm。` });
+      }
+    }
+    if (p.special) found.push({ i, field: "special", text: `第 ${row} 筆是特殊貨物，請你自行確認。` });
+  });
+  const groups = new Map();
+  pieces.forEach((p, i) => {
+    const name = String(p.name || "").trim();
+    if (!name) return;
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(i);
+  });
+  groups.forEach((idxs, name) => {
+    if (idxs.length < 2) return;
+    const sig = (p) => [p.l, p.w, p.h, p.weight, p.cbm].join("|");
+    const first = sig(pieces[idxs[0]]);
+    if (idxs.some((i) => sig(pieces[i]) !== first)) {
+      found.push({ i: idxs[0], field: "name", text: `「${name}」有多筆，長寬高、重量或材積不一致。` });
+    }
+  });
+  return found;
+}
+
+function renderIssues() {
+  const list = document.getElementById("issue-list");
+  const found = collectIssues();
+  if (!pieces.length) {
+    list.innerHTML = `<li><button type="button" class="issue is-clear" disabled>尚未上傳裝箱單。</button></li>`;
+    return;
+  }
+  if (!found.length) {
+    list.innerHTML = `<li><button type="button" class="issue is-clear" disabled>目前沒有標出的問題。可到配載圖看 3D。</button></li>`;
+    return;
+  }
+  list.innerHTML = found.map((item) => `
+    <li><button type="button" class="issue" data-go="${item.i}" data-field="${esc(item.field)}">${esc(item.text)}</button></li>
+  `).join("");
+}
+
+function highlightCells() {
+  const bad = new Set(collectIssues().filter((item) => item.i >= 0).map((item) => `${item.i}:${item.field}`));
+  document.querySelectorAll("#review-body tr").forEach((tr) => {
+    tr.querySelectorAll("[data-k]").forEach((el) => {
+      el.classList.toggle("is-bad", bad.has(`${tr.dataset.i}:${el.dataset.k}`));
+    });
+  });
 }
 
 function renderTable() {
   const body = document.getElementById("review-body");
   if (!pieces.length) {
-    body.innerHTML = '<tr><td colspan="9">尚未載入貨物。</td></tr>';
+    body.innerHTML = '<tr><td colspan="13">尚未載入貨物。</td></tr>';
     return;
   }
   body.innerHTML = pieces.map((p, i) => `
     <tr data-i="${i}">
       <td><span class="swatch" style="background:${esc(p.color)}"></span></td>
       <td><input class="cell name" data-k="name" value="${esc(p.name)}"></td>
-      <td><input class="cell" data-k="l" type="number" step="any" value="${p.l}"></td>
-      <td><input class="cell" data-k="w" type="number" step="any" value="${p.w}"></td>
-      <td><input class="cell" data-k="h" type="number" step="any" value="${p.h}"></td>
-      <td><input class="cell" data-k="x" type="number" step="any" value="${p.x}"></td>
-      <td><input class="cell" data-k="y" type="number" step="any" value="${p.y}"></td>
-      <td><input class="cell" data-k="z" type="number" step="any" value="${p.z}"></td>
+      <td><input class="cell" data-k="qty" type="number" step="1" value="${esc(p.qty)}"></td>
+      <td><input class="cell" data-k="l" type="number" step="any" value="${esc(p.l)}"></td>
+      <td><input class="cell" data-k="w" type="number" step="any" value="${esc(p.w)}"></td>
+      <td><input class="cell" data-k="h" type="number" step="any" value="${esc(p.h)}"></td>
+      <td><input class="cell" data-k="weight" type="number" step="any" value="${esc(p.weight)}"></td>
+      <td><input class="cell" data-k="cbm" type="number" step="any" value="${esc(p.cbm)}"></td>
+      <td><input class="cell" data-k="x" type="number" step="any" value="${esc(p.x)}"></td>
+      <td><input class="cell" data-k="y" type="number" step="any" value="${esc(p.y)}"></td>
+      <td><input class="cell" data-k="z" type="number" step="any" value="${esc(p.z)}"></td>
+      <td><input data-k="special" type="checkbox" ${p.special ? "checked" : ""} aria-label="特殊貨物"></td>
       <td><button type="button" class="btn-tiny" data-del="${i}">刪除</button></td>
     </tr>
   `).join("");
+  highlightCells();
 }
 
 function updateCards() {
@@ -324,6 +474,8 @@ function updateChrome() {
   });
 
   updateCards();
+  renderIssues();
+  highlightCells();
 
   const drawn = shownPieces();
   const st = statsOf(drawn, container().W);
@@ -1033,7 +1185,7 @@ function draw() {
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  const list = shownPieces();
+  const list = shownPieces().filter((p) => finiteBox(p));
   const st = statsOf(list, container().W);
   const labels = describe(st);
   if (!list.length) {
@@ -1109,7 +1261,25 @@ fileInput.addEventListener("change", () => {
 });
 document.getElementById("btn-sample").addEventListener("click", () => {
   replacePieces(SAMPLE.map((p) => ({ ...p })));
-  statusEl.textContent = "已載入範例貨物，共 4 件。";
+  statusEl.textContent = "已載入範例貨物，共 4 筆。範例總高超過 40HC，除錯會標出超高的那一筆。";
+});
+
+document.getElementById("btn-recalc").addEventListener("click", () => {
+  stopPlay();
+  visibleCount = pieces.length;
+  setStep(4);
+});
+
+document.getElementById("issue-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-go]");
+  if (!btn || btn.disabled) return;
+  const i = Number(btn.dataset.go);
+  if (!Number.isInteger(i) || i < 0) return;
+  setStep(2);
+  const tr = document.querySelector(`#review-body tr[data-i="${i}"]`);
+  const field = btn.dataset.field;
+  const input = tr && field ? tr.querySelector(`[data-k="${field}"]`) : null;
+  if (input) input.focus();
 });
 
 const drop = document.getElementById("dropzone");
@@ -1134,18 +1304,22 @@ document.getElementById("review-body").addEventListener("input", (e) => {
   const p = pieces[i];
   if (!p) return;
   const key = el.dataset.k;
-  if (key === "name") {
-    const name = el.value.trim();
-    if (!name) return;
-    p.name = name;
-  } else {
-    const n = Number(el.value);
-    if (!Number.isFinite(n)) return;
-    if ((key === "l" || key === "w" || key === "h") && n <= 0) return;
-    p[key] = n;
-  }
+  if (key === "name") p.name = el.value.trim();
+  else if (key === "special") p.special = el.checked;
+  else p[key] = el.value === "" ? "" : Number(el.value);
   stopPlay();
   visibleCount = pieces.length;
+  render();
+});
+
+document.getElementById("review-body").addEventListener("change", (e) => {
+  const el = e.target;
+  if (!el.dataset || el.dataset.k !== "special") return;
+  const tr = el.closest("tr");
+  if (!tr) return;
+  const p = pieces[Number(tr.dataset.i)];
+  if (!p) return;
+  p.special = el.checked;
   render();
 });
 
@@ -1162,16 +1336,15 @@ document.getElementById("review-body").addEventListener("click", (e) => {
 
 document.getElementById("btn-add").addEventListener("click", () => {
   const x = pieces.reduce((m, p) => Math.max(m, p.x + p.l), 0);
-  pieces.push({
+  pieces.push(blankPiece({
     name: "新貨物",
+    qty: 1,
     l: 100,
     w: 80,
     h: 80,
     x,
-    y: 0,
-    z: 0,
     color: PALETTE[pieces.length % PALETTE.length]
-  });
+  }));
   stopPlay();
   visibleCount = pieces.length;
   renderTable();

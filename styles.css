@@ -142,6 +142,62 @@ main {
   display: none;
 }
 
+.debug {
+  background: #fff;
+  border: 1px solid #eadfce;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+
+.debug-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.debug h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #143e3a;
+}
+
+#issue-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#issue-list li + li {
+  margin-top: 6px;
+}
+
+.issue {
+  width: 100%;
+  text-align: left;
+  border: 1px solid #f0d7b8;
+  background: #fff8ee;
+  color: #6d4c3a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.issue.is-clear {
+  border-color: #d7e6da;
+  background: #f3f8f4;
+  color: #1f7a45;
+  cursor: default;
+}
+
+input.cell.is-bad,
+input.cell.is-bad:focus,
+input.is-bad {
+  border-color: #a15c28;
+  background: #fff4dc;
+}
+
 .panel[hidden] {
   display: none;
 }

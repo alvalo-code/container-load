@@ -33,12 +33,20 @@
     <section class="card">
       <div id="warning" class="warning" hidden>超限貨需另洽船公司與拖車。</div>
 
-      <div id="panel-1" class="panel" hidden>
+      <section class="debug" aria-labelledby="debug-title">
+        <div class="debug-head">
+          <h2 id="debug-title">除錯</h2>
+          <button type="button" id="btn-recalc" class="btn solid">改正後重算</button>
+        </div>
+        <ul id="issue-list"></ul>
+      </section>
+
+      <div id="panel-1" class="panel">
         <h2>上傳裝箱單</h2>
-        <p class="lead">上傳 CSV，或載入範例貨物。欄位為 name,l,w,h,x,y,z，單位公分。x 沿櫃長、y 沿櫃寬、z 為離地高度。</p>
+        <p class="lead">上傳裝箱單。每一列要有名稱、件數、長寬高、重量、材積。長寬高與座標單位是公分，重量是公斤，材積是立方米。不登入船公司網站。</p>
         <div id="dropzone" class="drop">
-          <p class="drop-title">將 CSV 拖放到這裡</p>
-          <p class="drop-sub">需含表頭 name,l,w,h,x,y,z</p>
+          <p class="drop-title">將裝箱單拖放到這裡</p>
+          <p class="drop-sub">CSV，表頭可用中文或英文：名稱,件數,長,寬,高,重量,材積,x,y,z</p>
           <div class="row-actions">
             <button type="button" id="btn-file" class="btn ghost">選擇 CSV</button>
             <button type="button" id="btn-sample" class="btn solid">載入範例貨物</button>
@@ -52,19 +60,23 @@
 
       <div id="panel-2" class="panel" hidden>
         <h2>核對明細</h2>
-        <p class="lead">確認每一件的名稱、尺寸與座標。修改後會用在配載圖；長寬高需大於 0。</p>
+        <p class="lead">改正標出的欄位後，按「改正後重算」。件數大於 1 時，這一列仍只畫一個位置。</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>顏色</th>
                 <th>名稱</th>
-                <th>長 l</th>
-                <th>寬 w</th>
-                <th>高 h</th>
+                <th>件數</th>
+                <th>長</th>
+                <th>寬</th>
+                <th>高</th>
+                <th>重量</th>
+                <th>材積</th>
                 <th>X</th>
                 <th>Y</th>
                 <th>Z</th>
+                <th>特殊</th>
                 <th></th>
               </tr>
             </thead>
@@ -78,7 +90,7 @@
 
       <div id="panel-3" class="panel" hidden>
         <h2>櫃型方案</h2>
-        <p class="lead">選擇貨櫃內徑（長 × 寬 × 高，公分）。貨物總高超過內高時，配載圖會顯示超限提醒。重心百分比沿內寬計算。</p>
+        <p class="lead">選擇 COC 貨櫃。下列內徑是暫用尺寸，正式規格尚未確認。總高超過內高時，除錯會標出超出的那一筆。</p>
         <div class="cards">
           <button type="button" class="ctype" data-ctn="20GP">
             <span class="ctype-name">20GP</span>
@@ -101,7 +113,7 @@
         </div>
       </div>
 
-      <div id="panel-4" class="panel">
+      <div id="panel-4" class="panel" hidden>
         <div class="mode-row">
           <button type="button" id="btn-2d" class="mode-btn" aria-pressed="false">2D 配載圖</button>
           <button type="button" id="btn-3d" class="mode-btn" aria-pressed="true">3D 立體</button>
